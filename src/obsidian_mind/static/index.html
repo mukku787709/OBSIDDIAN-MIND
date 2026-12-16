@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ObsidianMind — Graph-Augmented Vault Copilot</title>
+  <style>
+    :root {
+      --bg: #0f1016;
+      --panel: #171923;
+      --panel-alt: #1f2230;
+      --border: #2c3144;
+      --accent: #a882ff;
+      --accent-dim: rgba(168, 130, 255, 0.14);
+      --cyan: #5ce1e6;
+      --text: #e6e8f0;
+      --muted: #98a0b8;
+      --green: #4ade80;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #13151e;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(168, 130, 255, 0.35);
+    }
+    .container {
+      max-width: 1180px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+    button {
+      background: var(--accent);
+      color: #0e0f15;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button.secondary {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .output {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 12px;
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      margin: 3px 4px 3px 0;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      background: var(--accent-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(92, 225, 230, 0.25);
+    }
+    .pill.graph { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat-box .num { font-size: 1.3rem; font-weight: 700; color: var(--cyan); }
+    .stat-box .lbl { font-size: 0.76rem; color: var(--muted); }
+    .list-item {
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.86rem;
+    }
+    .list-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>ObsidianMind</span>
+      <span class="badge">LangChain + ChromaDB + NetworkX</span>
+    </div>
+    <div class="row">
+      <button class="secondary" id="syncBtn" onclick="syncVault()">Sync Vault Index</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <div class="card">
+        <h2>Ask Your Obsidian Vault (Graph-Augmented Hybrid RAG)</h2>
+        <label for="question">Question</label>
+        <textarea id="question" rows="2" placeholder="e.g. How does Retrieval-Augmented Generation connect to Transformer attention?"></textarea>
+        <div class="row">
+          <div style="flex:1">
+            <label for="tagFilter">Filter by #tag (optional)</label>
+            <input id="tagFilter" placeholder="e.g. ai/rag" />
+          </div>
+          <div style="width:120px">
+            <label for="hops">Graph Hops</label>
+            <select id="hops">
+              <option value="1" selected>1 Hop</option>
+              <option value="2">2 Hops</option>
+              <option value="0">0 (Off)</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="askVault()">Ask Vault</button>
+        <div id="askOutput" class="output" style="display:none"></div>
+      </div>
+
+      <div class="card">
+        <h2>Synthesize Map of Content (MOC)</h2>
+        <label for="mocTopic">Topic</label>
+        <input id="mocTopic" placeholder="e.g. LLM Systems Architecture" />
+        <button onclick="synthesizeMoc()">Generate MOC Note</button>
+        <div id="mocOutput" class="output" style="display:none"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>Knowledge Graph Health</h2>
+        <div class="stat-grid">
+          <div class="stat-box"><div class="num" id="statNotes">-</div><div class="lbl">Notes</div></div>
+          <div class="stat-box"><div class="num" id="statLinks">-</div><div class="lbl">Wikilinks</div></div>
+          <div class="stat-box"><div class="num" id="statOrphans">-</div><div class="lbl">Orphan Notes</div></div>
+          <div class="stat-box"><div class="num" id="statBroken">-</div><div class="lbl">Broken Links</div></div>
+        </div>
+        <div id="hubList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Smart Wikilink Suggester</h2>
+        <label for="noteSelect">Select Note</label>
+        <select id="noteSelect"></select>
+        <button onclick="suggestLinks()">Suggest Missing [[Links]]</button>
+        <div id="suggestOutput" class="output" style="display:none"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    async function loadDashboard() {
+      const [statsRes, notesRes] = await Promise.all([
+        fetch('/graph/stats'),
+        fetch('/notes'),
+      ]);
+      const stats = await statsRes.json();
+      const notes = await notesRes.json();
+
+      document.getElementById('statNotes').textContent = stats.total_notes;
+      document.getElementById('statLinks').textContent = stats.total_links;
+      document.getElementById('statOrphans').textContent = stats.orphan_notes.length;
+      document.getElementById('statBroken').textContent = stats.broken_links.length;
+
+      const hubEl = document.getElementById('hubList');
+      hubEl.innerHTML = '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px">Top Hub Notes</div>' +
+        stats.hub_notes.map(h =>
+          `<div class="list-item"><strong>[[${h.title}]]</strong> — in: ${h.in_degree}, out: ${h.out_degree} (PR ${h.pagerank})</div>`
+        ).join('') +
+        (stats.orphan_notes.length
+          ? `<div style="margin-top:10px;font-size:0.82rem;color:var(--amber)">Orphans: ${stats.orphan_notes.join(', ')}</div>`
+          : '');
+
+      const select = document.getElementById('noteSelect');
+      select.innerHTML = notes.map(n => `<option value="${n.note_key}">${n.rel_path}</option>`).join('');
+    }
+
+    async function syncVault() {
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true;
+      btn.textContent = 'Syncing...';
+      try {
+        await fetch('/index', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+        await loadDashboard();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sync Vault Index';
+      }
+    }
+
+    async function askVault() {
+      const q = document.getElementById('question').value.trim();
+      if (!q) return;
+      const tag = document.getElementById('tagFilter').value.trim() || null;
+      const hops = parseInt(document.getElementById('hops').value, 10);
+      const out = document.getElementById('askOutput');
+      out.style.display = 'block';
+      out.textContent = 'Retrieving hybrid + graph context...';
+
+      const res = await fetch('/ask', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ question: q, tag_filter: tag, graph_hops: hops })
+      });
+      const data = await res.json();
+      const cites = (data.citations || []).map(c =>
+        `<span class="pill ${c.via_graph ? 'graph' : ''}">${c.wikilink}${c.via_graph ? ' (graph)' : ''}</span>`
+      ).join('');
+      out.innerHTML = `<div>${data.answer}</div><div style="margin-top:10px">${cites}</div>`;
+    }
+
+    async function suggestLinks() {
+      const note = document.getElementById('noteSelect').value;
+      const out = document.getElementById('suggestOutput');
+      out.style.display = 'block';
+      out.textContent = 'Analyzing semantic neighbors...';
+
+      const res = await fetch('/suggest-links', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ note_ref: note, max_suggestions: 4 })
+      });
+      const data = await res.json();
+      const links = (data.suggested_links || []).map(s =>
+        `<div class="list-item"><span class="pill">${s.wikilink}</span> (${s.similarity_score}) — ${s.reason}</div>`
+      ).join('');
+      const tags = (data.suggested_tags || []).map(t => `<span class="pill">${t}</span>`).join('');
+      out.innerHTML = links + (tags ? `<div style="margin-top:8px">Tags: ${tags}</div>` : '');
+    }
+
+    async function synthesizeMoc() {
+      const topic = document.getElementById('mocTopic').value.trim();
+      if (!topic) return;
+      const out = document.getElementById('mocOutput');
+      out.style.display = 'block';
+      out.textContent = 'Synthesizing Obsidian Map of Content...';
+
+      const res = await fetch('/synthesize', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ topic, save: false })
+      });
+      const data = await res.json();
+      out.textContent = data.markdown;
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
